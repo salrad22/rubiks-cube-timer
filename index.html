@@ -30,6 +30,13 @@
         </div>
       </header>
 
+      <div id="mode-toggle" class="mode-toggle" role="tablist">
+        <button class="seg active" data-mode="timer" role="tab">Timer</button>
+        <button class="seg" data-mode="solve" role="tab">Solve</button>
+      </div>
+
+      <!-- ================= TIMER VIEW ================= -->
+      <div id="timer-view">
       <!-- Timer display -->
       <section id="timer-card">
         <div id="timer-display" class="timer idle">
@@ -69,6 +76,38 @@
       <footer id="key-hints">
         <div class="kh"><kbd>Space</kbd> hold &rarr; inspect · release &rarr; start · tap &rarr; stop</div>
       </footer>
+      </div>
+
+      <!-- ================= SOLVE VIEW ================= -->
+      <div id="solve-view" hidden>
+        <section id="solve-head" class="solve-head">
+          <h2>Beginner Solver</h2>
+          <div class="solve-head-btns">
+            <button id="btn-solve-scramble" class="btn btn-ghost" type="button">Scramble</button>
+            <button id="btn-solve" class="btn btn-primary" type="button">Solve</button>
+          </div>
+        </section>
+        <p id="solve-intro" class="solve-intro">Scramble the cube, then press <b>Solve</b> to break it into beginner-method steps you can replay one by one.</p>
+        <ol id="stage-list" class="stage-list" hidden></ol>
+        <div id="stage-detail" class="stage-detail" hidden>
+          <div class="sd-head">
+            <span id="stage-title" class="stage-title"></span>
+            <span id="stage-status" class="stage-status">pending</span>
+          </div>
+          <p id="stage-desc" class="stage-desc"></p>
+          <div class="sd-label">Moves</div>
+          <div id="stage-moves" class="stage-moves"></div>
+          <div class="stage-controls">
+            <button id="btn-play-stage" class="btn btn-primary" type="button">▶ Play this step</button>
+            <button id="btn-play-all" class="btn btn-ghost" type="button">Play all</button>
+            <button id="btn-restart" class="btn btn-ghost" type="button">Restart</button>
+          </div>
+        </div>
+        <div class="manual-pad">
+          <div class="pad-label">Turn faces manually</div>
+          <div class="pad-grid" id="pad-grid"></div>
+        </div>
+      </div>
     </aside>
   </div>
 

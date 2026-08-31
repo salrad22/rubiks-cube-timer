@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { solvedState, applyMove, applyMove2, applyMoveInv, applyMoves, isSolved as modelIsSolved } from './model.js';
 
 /* ------------------------------------------------------------------ *
  *  Realistic 3x3 Rubik's Cube
@@ -17,15 +18,18 @@ const STICKER = {
   o: 0xff7315, // orange (-X)
 };
 
-// face -> { axis, layer, colorKey }
+// face -> { axis, layer, colorKey, cw }
+// cw = sign so that the no-prime (dir=+1) turn = standard clockwise move:
+//   U,R,F (outward +axis) -> -1 ;  D,L,B (outward -axis) -> +1
 const FACES = {
-  U: { axis:'y', layer: 1, color:'w', dir: 1 },
-  D: { axis:'y', layer:-1, color:'y', dir: 1 },
-  R: { axis:'x', layer: 1, color:'r', dir: 1 },
-  L: { axis:'x', layer:-1, color:'o', dir: 1 },
-  F: { axis:'z', layer: 1, color:'g', dir: 1 },
-  B: { axis:'z', layer:-1, color:'b', dir: 1 },
+  U: { axis:'y', layer: 1, color:'w', cw: -1 },
+  D: { axis:'y', layer:-1, color:'y', cw:  1 },
+  R: { axis:'x', layer: 1, color:'r', cw: -1 },
+  L: { axis:'x', layer:-1, color:'o', cw:  1 },
+  F: { axis:'z', layer: 1, color:'g', cw: -1 },
+  B: { axis:'z', layer:-1, color:'b', cw:  1 },
 };
+const FACE_IDX = { U:0, R:1, F:2, D:3, L:4, B:5 };
 
 const SPACING = 1.06;            // gap between cubelets (looks like a real cube)
 const CUBIE = 1.0;                // cubie size before spacing
@@ -37,6 +41,7 @@ let cubelets = [];
 let isAnimating = false;
 let onSolveCb = null;
 let pendingSolve = false;
+let cubeModelState = solvedState();   // parallel solver state, kept in sync with the 3D cube
 
 function init(container){
   const canvas = document.getElementById('cube-canvas');
@@ -49,13 +54,19 @@ function init(container){
   camera.position.set(5.2, 4.6, 6.4);
   camera.lookAt(0,0,0);
 
-  renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(w, h, false);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+  } catch (e){
+    renderer = null;
+  }
+  if (renderer){
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(w, h, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+  }
 
   // lights — soft studio look
   scene.add(new THREE.AmbientLight(0xffffff, 0.55));
@@ -106,12 +117,12 @@ function buildCube(){
   });
 
   const axes = [
-    { vec:new THREE.Vector3( 1,0,0), color:STICKER.r, key:'r' }, // +X right
-    { vec:new THREE.Vector3(-1,0,0), color:STICKER.o, key:'o' }, // -X left
-    { vec:new THREE.Vector3(0, 1,0), color:STICKER.w, key:'w' }, // +Y up
-    { vec:new THREE.Vector3(0,-1,0), color:STICKER.y, key:'y' }, // -Y down
-    { vec:new THREE.Vector3(0,0, 1), color:STICKER.g, key:'g' }, // +Z front
-    { vec:new THREE.Vector3(0,0,-1), color:STICKER.b, key:'b' }, // -Z back
+    { vec:new THREE.Vector3( 1,0,0), color:STICKER.r, key:'r' }, // +X right  (R)
+    { vec:new THREE.Vector3(-1,0,0), color:STICKER.o, key:'o' }, // -X left   (L)
+    { vec:new THREE.Vector3(0, 1,0), color:STICKER.y, key:'y' }, // +Y up    (U = yellow)
+    { vec:new THREE.Vector3(0,-1,0), color:STICKER.w, key:'w' }, // -Y down  (D = white)
+    { vec:new THREE.Vector3(0,0, 1), color:STICKER.g, key:'g' }, // +Z front (F)
+    { vec:new THREE.Vector3(0,0,-1), color:STICKER.b, key:'b' }, // -Z back  (B)
   ];
 
   for (let x=-1; x<=1; x++){
@@ -157,15 +168,17 @@ function makeSticker(color){
 }
 
 /* ---------------- Face rotation ---------------- */
+// dir: 1 = no-prime (standard clockwise), -1 = prime, 2 = double
 function rotateFace(face, dir, duration){
   return new Promise(resolve => {
     if (isAnimating){ resolve(); return; }
     isAnimating = true;
-    const { axis, layer } = FACES[face];
+    const fdef = FACES[face];
+    const { axis, layer, cw } = fdef;
     const axisVec = new THREE.Vector3(
       axis==='x'?1:0, axis==='y'?1:0, axis==='z'?1:0
     );
-    const angle = dir * Math.PI/2;
+    const angle = dir * cw * Math.PI/2;
     const q = new THREE.Quaternion().setFromAxisAngle(axisVec, angle);
 
     // select affected cubelets by logical position
@@ -175,6 +188,12 @@ function rotateFace(face, dir, duration){
     root.add(pivot);
     affected.forEach(c => pivot.attach(c));
 
+    // no rendering context (e.g. headless) -> apply instantly, no rAF
+    if (!renderer){
+      finishTurn(pivot, affected, q, axisVec, axis, face, dir, resolve);
+      return;
+    }
+
     const t0 = performance.now();
     const dur = duration ?? TURN_MS;
     function step(){
@@ -182,38 +201,48 @@ function rotateFace(face, dir, duration){
       const e = easeInOutCubic(t);
       pivot.quaternion.setFromAxisAngle(axisVec, angle * e);
       if (t < 1){ requestAnimationFrame(step); }
-      else { finishTurn(pivot, affected, q, axisVec, axis, resolve); }
+      else { finishTurn(pivot, affected, q, axisVec, axis, face, dir, resolve); }
     }
     step();
   });
 }
 
-function finishTurn(pivot, affected, q, axisVec, axis, resolve){
+function finishTurn(pivot, affected, q, axisVec, axis, face, dir, resolve){
   // bake rotation into each cubelet
   affected.forEach(c => {
     root.attach(c);                       // preserve world transform
-    // update logical position
     const p = c.userData.pos.clone().applyQuaternion(q);
     c.userData.pos.set(Math.round(p.x), Math.round(p.y), Math.round(p.z));
-    // snap visual position to grid to kill drift
     c.position.copy(c.userData.pos).multiplyScalar(SPACING);
-    // update logical orientation quaternion (premultiply)
     c.userData.quat.premultiply(q);
     c.quaternion.copy(c.userData.quat);
   });
   root.remove(pivot);
   isAnimating = false;
+  // keep the parallel solver state in sync
+  cubeModelState = applyModelMove(cubeModelState, face, dir);
   resolve();
 }
 
-/* ---------------- Scramble / reset ---------------- */
+// apply a token move to the solver state model
+function applyModelMove(state, face, dir){
+  const f = FACE_IDX[face];
+  if (dir === 1) return applyMove(state, f);
+  if (dir === 2) return applyMove2(state, f);
+  return applyMoveInv(state, f);
+}
+// parse "U" / "U'" / "U2" -> [face, dir]
+function parseToken(tok){
+  if (tok.length === 1) return [tok[0], 1];
+  if (tok[1] === "'") return [tok[0], -1];
+  if (tok[1] === '2') return [tok[0], 2];
+  return [tok[0], 1];
+}
+
+/* ---------------- Scramble / reset / state ---------------- */
 async function runScramble(moves){
   for (const m of moves){
-    const face = m[0];
-    const mod = m.slice(1);
-    let dir = 1;
-    if (mod === "'") dir = -1;
-    else if (mod === '2') { await rotateFace(face, 1, TURN_MS); await rotateFace(face, 1, TURN_MS); continue; }
+    const [face, dir] = parseToken(m);
     await rotateFace(face, dir, 95);
   }
   if (pendingSolve){ pendingSolve = false; if (onSolveCb) onSolveCb(); }
@@ -221,7 +250,26 @@ async function runScramble(moves){
 
 function reset(){
   buildCube();
+  cubeModelState = solvedState();
 }
+
+// animate one move token and update the solver state
+async function turn(token, duration){
+  const [face, dir] = parseToken(token);
+  return rotateFace(face, dir, duration);
+}
+
+// animate a sequence of tokens one-by-one; onMove(i,token) called before each
+async function playSequence(tokens, { onMove, onDone, speed } = {}){
+  for (let i=0; i<tokens.length; i++){
+    if (onMove) onMove(i, tokens[i]);
+    await turn(tokens[i], speed);
+  }
+  if (onDone) onDone();
+}
+
+function getState(){ return cubeModelState; }
+function isSolved(){ return modelIsSolved(cubeModelState); }
 
 /* ---------------- Interaction (orbit + zoom) ---------------- */
 function setupInteraction(container, canvas){
@@ -285,6 +333,7 @@ function setupInteraction(container, canvas){
 }
 
 function onResize(){
+  if (!renderer) return;
   const c = renderer.domElement.parentElement;
   const w = c.clientWidth, h = c.clientHeight;
   camera.aspect = w/h; camera.updateProjectionMatrix();
@@ -299,16 +348,20 @@ let rafId;
 function animate(){
   rafId = requestAnimationFrame(animate);
   if (setupInteraction._update) setupInteraction._update();
-  renderer.render(scene, camera);
+  if (renderer) renderer.render(scene, camera);
 }
 
 /* ---------------- Public API ---------------- */
 export const cube = {
   init,
   rotateFace,
+  turn,
+  playSequence,
   runScramble,
   reset,
   isAnimating: () => isAnimating,
+  isSolved,
+  getState,
   onSolved: (fn) => { onSolveCb = fn; },
   flagSolvedPending: () => { pendingSolve = true; },
 };
