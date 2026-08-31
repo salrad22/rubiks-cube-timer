@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rubik's Cube Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 3D Cube Stage -->
+    <div id="stage">
+      <canvas id="cube-canvas"></canvas>
+      <div id="stage-hint" class="hint">drag to rotate · scroll to zoom</div>
+    </div>
+
+    <!-- Side Panel -->
+    <aside id="panel">
+      <header id="brand">
+        <div class="logo-mark" aria-hidden="true">
+          <span class="face f-r"></span><span class="face f-g"></span><span class="face f-b"></span>
+          <span class="face f-o"></span><span class="face f-w"></span><span class="face f-y"></span>
+        </div>
+        <div class="brand-text">
+          <h1>Cubed</h1>
+          <p>Speedcubing Timer</p>
+        </div>
+      </header>
+
+      <!-- Timer display -->
+      <section id="timer-card">
+        <div id="timer-display" class="timer idle">
+          <span id="timer-seconds">00:00.00</span>
+        </div>
+        <div id="timer-state" class="timer-state">Press &amp; hold Space to inspect</div>
+        <div id="scramble-box" class="scramble-box">
+          <div class="scramble-label">Scramble</div>
+          <div id="scramble" class="scramble-seq">—</div>
+        </div>
+        <div class="timer-actions">
+          <button id="btn-scramble" class="btn btn-ghost" type="button">New Scramble</button>
+          <button id="btn-reset" class="btn btn-ghost" type="button">Reset Cube</button>
+        </div>
+      </section>
+
+      <!-- Stats -->
+      <section id="stats-card">
+        <div class="stats-row">
+          <div class="stat"><span class="stat-label">Best</span><span class="stat-value" id="stat-best">—</span></div>
+          <div class="stat"><span class="stat-label">Ao5</span><span class="stat-value" id="stat-ao5">—</span></div>
+          <div class="stat"><span class="stat-label">Ao12</span><span class="stat-value" id="stat-ao12">—</span></div>
+          <div class="stat"><span class="stat-label">Solves</span><span class="stat-value" id="stat-count">0</span></div>
+        </div>
+      </section>
+
+      <!-- Session list -->
+      <section id="list-card">
+        <div class="list-head">
+          <h2>Session</h2>
+          <button id="btn-clear" class="btn btn-link" type="button">Clear</button>
+        </div>
+        <ol id="solve-list" class="solve-list"></ol>
+        <p id="solve-empty" class="solve-empty">No solves yet. Inspect, solve, repeat.</p>
+      </section>
+
+      <footer id="key-hints">
+        <div class="kh"><kbd>Space</kbd> hold &rarr; inspect · release &rarr; start · tap &rarr; stop</div>
+      </footer>
+    </aside>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="js/cube.js"></script>
+  <script type="module" src="js/timer.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
