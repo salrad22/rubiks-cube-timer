@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#0d0f14" />
+<meta name="description" content="A realistic 3D Rubik's cube speedcubing timer with a beginner-method solver." />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Cubed" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
 <title>Rubik's Cube Timer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,6 +52,9 @@
           <span id="timer-seconds">00:00.00</span>
         </div>
         <div id="timer-state" class="timer-state">Press &amp; hold Space to inspect</div>
+        <div id="timer-pad" class="timer-pad" role="button" tabindex="0" aria-label="Timer control">
+          <span id="pad-label">Hold to inspect</span>
+        </div>
         <div id="penalty-actions" class="penalty-actions" hidden>
           <button id="btn-penalty-plus2" class="penalty-btn plus2" type="button">+2</button>
           <button id="btn-penalty-dnf" class="penalty-btn dnf" type="button">DNF</button>
@@ -127,5 +139,12 @@
   <script type="module" src="js/cube.js"></script>
   <script type="module" src="js/timer.js"></script>
   <script type="module" src="js/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

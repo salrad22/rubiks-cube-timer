@@ -175,7 +175,19 @@ kbd{
 }
 
 /* ================= Penalties (DNF / +2) ================= */
-.penalty-actions{display:flex;gap:8px;justify-content:center;margin-top:-2px}
+.timer-pad{
+  display:flex;align-items:center;justify-content:center;
+  margin-top:-2px;padding:16px;border-radius:13px;cursor:pointer;
+  background:#11141b;border:1px solid var(--line);
+  font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.02em;
+  user-select:none;-webkit-user-select:none;touch-action:none;
+  transition:all .12s;
+}
+.timer-pad:active, .timer-pad.pad-active{
+  background:linear-gradient(180deg,#222838,#171c28);border-color:var(--line-2);color:var(--text);
+}
+.timer-pad.pad-active{box-shadow:0 0 0 2px rgba(255,122,60,.35) inset}
+.penalty-actions{display:flex;gap:8px;justify-content:center;margin-top:8px}
 .penalty-btn{
   font-family:inherit;font-weight:700;font-size:12px;cursor:pointer;
   padding:7px 14px;border-radius:9px;border:1px solid var(--line-2);

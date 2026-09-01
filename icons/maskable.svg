@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1f2b"/>
+      <stop offset="1" stop-color="#0a0c11"/>
+    </linearGradient>
+  </defs>
+  <!-- full-bleed opaque background for maskable safe zone -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="translate(256 256) scale(0.78) rotate(-8)">
+    <rect x="-118" y="-118" width="236" height="236" rx="22" fill="#0c0c0e"/>
+    <rect x="-108" y="-108" width="64" height="64" rx="9" fill="#c3262e"/>
+    <rect x="-34"  y="-108" width="64" height="64" rx="9" fill="#009e45"/>
+    <rect x="44"   y="-108" width="64" height="64" rx="9" fill="#0046ad"/>
+    <rect x="-108" y="-34"  width="64" height="64" rx="9" fill="#ff7315"/>
+    <rect x="-34"  y="-34"  width="64" height="64" rx="9" fill="#f7f7f7"/>
+    <rect x="44"   y="-34"  width="64" height="64" rx="9" fill="#ffd500"/>
+    <rect x="-108" y="44"   width="64" height="64" rx="9" fill="#009e45"/>
+    <rect x="-34"  y="44"   width="64" height="64" rx="9" fill="#ffd500"/>
+    <rect x="44"   y="44"   width="64" height="64" rx="9" fill="#c3262e"/>
+  </g>
+</svg>

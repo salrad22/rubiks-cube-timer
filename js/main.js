@@ -22,6 +22,8 @@ const penaltyActions = $('penalty-actions');
 const btnPenPlus2 = $('btn-penalty-plus2');
 const btnPenDNF = $('btn-penalty-dnf');
 const btnPenClear = $('btn-penalty-clear');
+const timerPad = $('timer-pad');
+const padLabel = $('pad-label');
 
 /* ---------------- State ---------------- */
 const timer = new Timer();
@@ -48,10 +50,18 @@ timer.on('solve', onSolve);
 function onState(state){
   timerDisplay.classList.remove('idle','inspecting','ready','running','finished');
   penaltyActions.hidden = true;
+  const padText = {
+    idle: 'Hold to inspect',
+    inspect: 'Release to start',
+    running: 'Tap to stop',
+    finished: 'Hold for next solve',
+  }[state] || '';
+  if (padLabel) padLabel.textContent = padText;
+  timerPad.classList.toggle('pad-active', state === 'inspect' || state === 'running');
   if (state === 'idle'){
     timerDisplay.classList.add('idle');
     timerSec.textContent = '00:00.00';
-    timerState.textContent = 'Press & hold Space to inspect';
+    timerState.textContent = 'Hold Space / tap pad to inspect';
     stopInspectCountdown();
     stopTimerRAF();
   } else if (state === 'inspect'){
@@ -60,7 +70,7 @@ function onState(state){
     startInspectCountdown();
   } else if (state === 'running'){
     timerDisplay.classList.add('running');
-    timerState.textContent = 'Solve! Tap Space to stop';
+    timerState.textContent = 'Solve! Tap Space / pad to stop';
     stopInspectCountdown();
     startTimerRAF();
   } else if (state === 'finished'){
@@ -141,6 +151,45 @@ window.addEventListener('keyup', e => {
   spaceDown = false;
   if (timer.state === 'inspect'){
     timer.release();
+  }
+});
+
+/* ---------------- Mobile / touch timer control ---------------- */
+let padDown = false;
+timerPad.addEventListener('pointerdown', e => {
+  if (mode !== 'timer') return;
+  e.preventDefault();
+  if (padDown) return;
+  padDown = true;
+  try { timerPad.setPointerCapture(e.pointerId); } catch(_){}
+  if (timer.state === 'running'){ timer.stop(); return; }
+  if (timer.state === 'idle' || timer.state === 'finished'){ timer.pressDown(); }
+});
+timerPad.addEventListener('pointerup', e => {
+  if (mode !== 'timer') return;
+  if (!padDown) return;
+  padDown = false;
+  try { timerPad.releasePointerCapture(e.pointerId); } catch(_){}
+  if (timer.state === 'inspect'){ timer.release(); }
+});
+timerPad.addEventListener('pointercancel', () => { padDown = false; });
+timerPad.addEventListener('pointerleave', e => {
+  // keep capture so the finger moving off still releases on pointerup
+  if (!padDown) return;
+  if (e.pointerType === 'mouse' && timer.state === 'inspect'){ timer.release(); padDown = false; }
+});
+// keyboard activation for accessibility
+timerPad.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter'){
+    e.preventDefault(); e.stopPropagation();
+    if (timer.state === 'running'){ timer.stop(); }
+    else if (timer.state === 'idle' || timer.state === 'finished'){ timer.pressDown(); }
+  }
+});
+timerPad.addEventListener('keyup', e => {
+  if (e.code === 'Space' || e.code === 'Enter'){
+    e.preventDefault(); e.stopPropagation();
+    if (timer.state === 'inspect'){ timer.release(); }
   }
 });
 

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1f2b"/>
+      <stop offset="1" stop-color="#0a0c11"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <g transform="translate(256 264)" filter="url(#sh)">
+    <!-- cube body -->
+    <g transform="rotate(-8)">
+      <!-- sticker grid 3x3 perspective-ish flat for icon clarity -->
+      <rect x="-118" y="-118" width="236" height="236" rx="22" fill="#0c0c0e"/>
+      <!-- row spacing -->
+      <g>
+        <!-- red -->
+        <rect x="-108" y="-108" width="64" height="64" rx="9" fill="#c3262e"/>
+        <rect x="-34"  y="-108" width="64" height="64" rx="9" fill="#009e45"/>
+        <rect x="44"   y="-108" width="64" height="64" rx="9" fill="#0046ad"/>
+        <rect x="-108" y="-34"  width="64" height="64" rx="9" fill="#ff7315"/>
+        <rect x="-34"  y="-34"  width="64" height="64" rx="9" fill="#f7f7f7"/>
+        <rect x="44"   y="-34"  width="64" height="64" rx="9" fill="#ffd500"/>
+        <rect x="-108" y="44"   width="64" height="64" rx="9" fill="#009e45"/>
+        <rect x="-34"  y="44"   width="64" height="64" rx="9" fill="#ffd500"/>
+        <rect x="44"   y="44"   width="64" height="64" rx="9" fill="#c3262e"/>
+      </g>
+    </g>
+  </g>
+</svg>
