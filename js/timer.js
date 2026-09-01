@@ -71,8 +71,8 @@ export class Timer {
     if (this.state === 'running'){
       this.elapsed = performance.now() - this.startTs;
       this.state = 'finished';
+      this.emit('solve', this.elapsed);   // record first so the UI can show it
       this.emit('state', this.state);
-      this.emit('solve', this.elapsed);
       return this.elapsed;
     }
     return null;
@@ -87,7 +87,8 @@ export class Timer {
 
 /* ---------------- Stats ---------------- */
 export function formatTime(ms){
-  if (ms == null || !isFinite(ms)) return '—';
+  if (ms == null) return '—';
+  if (!isFinite(ms)) return 'DNF';
   const totalSec = ms/1000;
   const m = Math.floor(totalSec/60);
   const s = totalSec - m*60;
@@ -95,22 +96,38 @@ export function formatTime(ms){
   return m > 0 ? `${m}:${ss}` : `${ss}`;
 }
 
-export function calcStats(times){
-  const count = times.length;
-  const best = count ? Math.min(...times) : null;
+// effective time in ms for an entry {time, penalty}; DNF -> Infinity
+export function effectiveTime(entry){
+  if (!entry) return null;
+  if (entry.penalty === 'dnf') return Infinity;
+  if (entry.penalty === '+2') return entry.time + 2000;
+  return entry.time;
+}
+export function isDNF(entry){ return entry && entry.penalty === 'dnf'; }
+
+export function calcStats(entries){
+  const count = entries.length;
+  const eff = entries.map(effectiveTime).filter(t => t != null);
+  const valid = eff.filter(t => isFinite(t));
+  const best = valid.length ? Math.min(...valid) : null;
   return {
     count,
     best,
-    ao5:  averageOf(times, 5),
-    ao12: averageOf(times, 12),
+    ao5:  averageOf(entries, 5),
+    ao12: averageOf(entries, 12),
   };
 }
 
-function averageOf(times, n){
-  if (times.length < n) return null;
-  const last = times.slice(-n);
-  // drop highest & lowest, average the rest
-  const sorted = [...last].sort((a,b)=>a-b);
+// WCA average of n: drop best & worst; 2+ DNFs in the window -> average is DNF (Infinity)
+function averageOf(entries, n){
+  if (entries.length < n) return null;
+  const last = entries.slice(-n);
+  const eff = last.map(effectiveTime);
+  const dnfCount = eff.filter(t => !isFinite(t)).length;
+  if (dnfCount >= 2) return Infinity; // DNF average
+  // sort with DNF (Infinity) as worst
+  const sorted = [...eff].sort((a,b)=>a-b);
+  // drop worst (a DNF, if any, sits at Infinity) and best
   const trimmed = sorted.slice(1, n-1);
   const sum = trimmed.reduce((a,b)=>a+b,0);
   return sum / trimmed.length;

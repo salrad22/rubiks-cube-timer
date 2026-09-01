@@ -1,5 +1,5 @@
 import { cube } from './cube.js';
-import { Timer, generateScramble, formatTime, calcStats } from './timer.js';
+import { Timer, generateScramble, formatTime, calcStats, effectiveTime, isDNF } from './timer.js';
 import { solve as solveCube } from './solver.js';
 import { solvedState, applyMoves } from './model.js';
 
@@ -18,15 +18,21 @@ const statAo12 = $('stat-ao12');
 const statCount = $('stat-count');
 const solveList = $('solve-list');
 const solveEmpty = $('solve-empty');
+const penaltyActions = $('penalty-actions');
+const btnPenPlus2 = $('btn-penalty-plus2');
+const btnPenDNF = $('btn-penalty-dnf');
+const btnPenClear = $('btn-penalty-clear');
 
 /* ---------------- State ---------------- */
 const timer = new Timer();
-let times = loadTimes();           // [{time, scramble, date}]
+let times = loadTimes();           // [{time, scramble, date, penalty}]
 let currentScramble = null;
 let isBusy = false;                // scrambling animation in progress
 let inspectInterval = null;
 let rafTimer = null;
 let mode = 'timer';                // 'timer' | 'solve'
+let pendingPenalty = null;        // auto penalty from inspection overrun: '+2' | 'dnf' | null
+let lastSolveIdx = -1;             // index in times of the most recent solve (for quick penalty buttons)
 
 /* ---------------- Init ---------------- */
 cube.init(document.getElementById('stage'));
@@ -41,6 +47,7 @@ timer.on('solve', onSolve);
 
 function onState(state){
   timerDisplay.classList.remove('idle','inspecting','ready','running','finished');
+  penaltyActions.hidden = true;
   if (state === 'idle'){
     timerDisplay.classList.add('idle');
     timerSec.textContent = '00:00.00';
@@ -49,7 +56,7 @@ function onState(state){
     stopTimerRAF();
   } else if (state === 'inspect'){
     timerDisplay.classList.add('inspecting');
-    timerState.textContent = 'Inspect the cube…';
+    timerState.textContent = 'Inspect the cube… (15s)';
     startInspectCountdown();
   } else if (state === 'running'){
     timerDisplay.classList.add('running');
@@ -58,14 +65,49 @@ function onState(state){
     startTimerRAF();
   } else if (state === 'finished'){
     timerDisplay.classList.add('finished');
-    timerSec.textContent = formatTime(timer.elapsed);
-    timerState.textContent = 'Nice. Hold Space for next scramble';
+    showFinishedResult();
     stopTimerRAF();
   }
 }
 
+function showFinishedResult(){
+  const entry = times[lastSolveIdx];
+  if (!entry) return;
+  const eff = effectiveTime(entry);
+  timerSec.textContent = formatTime(eff);
+  if (entry.penalty === 'dnf') timerState.textContent = 'DNF';
+  else if (entry.penalty === '+2') timerState.textContent = `${formatTime(entry.time)} + 2s = ${formatTime(eff)}`;
+  else timerState.textContent = 'Nice. Hold Space for next scramble';
+  penaltyActions.hidden = false;
+  updatePenaltyButtons();
+}
+
+function updatePenaltyButtons(){
+  const entry = times[lastSolveIdx];
+  if (!entry){ penaltyActions.hidden = true; return; }
+  const p = entry.penalty || null;
+  btnPenPlus2.classList.toggle('active', p === '+2');
+  btnPenDNF.classList.toggle('active', p === 'dnf');
+  btnPenClear.classList.toggle('active', !p);
+}
+
+function setLastPenalty(p){
+  if (lastSolveIdx < 0) return;
+  const entry = times[lastSolveIdx];
+  entry.penalty = (entry.penalty === p) ? null : p;  // toggle
+  saveTimes();
+  renderStats();
+  renderList();
+  showFinishedResult();
+}
+btnPenPlus2.addEventListener('click', () => setLastPenalty('+2'));
+btnPenDNF.addEventListener('click', () => setLastPenalty('dnf'));
+btnPenClear.addEventListener('click', () => { if (lastSolveIdx>=0){ times[lastSolveIdx].penalty=null; saveTimes(); renderStats(); renderList(); showFinishedResult(); } });
+
 function onSolve(t){
-  times.push({ time:t, scramble: currentScramble, date: Date.now() });
+  times.push({ time:t, scramble: currentScramble, date: Date.now(), penalty: pendingPenalty });
+  pendingPenalty = null;
+  lastSolveIdx = times.length - 1;
   saveTimes();
   renderStats();
   renderList();
@@ -102,20 +144,26 @@ window.addEventListener('keyup', e => {
   }
 });
 
-/* ---------------- Inspection countdown ---------------- */
+/* ---------------- Inspection countdown (with WCA +2 / DNF) ---------------- */
 function startInspectCountdown(){
   stopInspectCountdown();
-  let left = 15;
-  timerSec.textContent = String(left);
+  pendingPenalty = null;
+  const t0 = performance.now();
+  timerSec.textContent = '15';
   inspectInterval = setInterval(() => {
-    left--;
-    if (left >= 0) timerSec.textContent = String(left);
-    if (left <= 5) timerDisplay.classList.add('ready');
-    if (left < 0){
-      // over inspection -> just keep showing 0, allow release anytime
-      timerSec.textContent = '0';
+    const elapsed = (performance.now() - t0) / 1000;
+    const remaining = 15 - elapsed;
+    if (remaining > 0){
+      timerSec.textContent = String(Math.ceil(remaining));
+      if (remaining <= 5) timerDisplay.classList.add('ready');
+    } else if (elapsed <= 17){
+      if (pendingPenalty !== '+2') pendingPenalty = '+2';
+      timerSec.textContent = '+2';
+    } else {
+      pendingPenalty = 'dnf';
+      timerSec.textContent = 'DNF';
     }
-  }, 1000);
+  }, 200);
 }
 function stopInspectCountdown(){
   if (inspectInterval){ clearInterval(inspectInterval); inspectInterval = null; }
@@ -180,8 +228,7 @@ btnClear.addEventListener('click', () => {
 
 /* ---------------- Stats + list render ---------------- */
 function renderStats(){
-  const t = times.map(x => x.time);
-  const s = calcStats(t);
+  const s = calcStats(times);
   statBest.textContent = formatTime(s.best);
   statBest.classList.toggle('is-best', s.best != null);
   statAo5.textContent = formatTime(s.ao5);
@@ -196,19 +243,43 @@ function renderList(){
     return;
   }
   solveEmpty.style.display = 'none';
-  const best = Math.min(...times.map(x=>x.time));
+  const effs = times.map(effectiveTime);
+  const best = Math.min(...effs.filter(t => isFinite(t)));
   // newest first
   [...times].reverse().forEach((entry, i) => {
     const realIdx = times.length - i;
+    const realArrIdx = times.length - 1 - i;
+    const eff = effectiveTime(entry);
     const li = document.createElement('li');
-    if (entry.time === best) li.classList.add('best');
+    if (isFinite(eff) && eff === best) li.classList.add('best');
+    if (isDNF(entry)) li.classList.add('dnf-row');
+    const timeText = formatTime(eff);
+    const badge = entry.penalty === '+2' ? '<span class="pen plus2">+2</span>'
+                : entry.penalty === 'dnf' ? '<span class="pen dnf">DNF</span>' : '';
     li.innerHTML =
       `<span class="idx">${realIdx}</span>` +
-      `<span class="time">${formatTime(entry.time)}</span>` +
-      `<span class="sc" title="${(entry.scramble||[]).join(' ')}">${(entry.scramble||[]).join(' ')}</span>`;
+      `<span class="time">${timeText}${badge}</span>` +
+      `<span class="row-actions">` +
+        `<button class="row-btn" data-act="plus2" data-i="${realArrIdx}" title="+2 penalty">+2</button>` +
+        `<button class="row-btn" data-act="dnf" data-i="${realArrIdx}" title="DNF">✕</button>` +
+      `</span>`;
     solveList.appendChild(li);
   });
 }
+
+// handle per-row penalty toggles
+solveList.addEventListener('click', e => {
+  const b = e.target.closest('.row-btn');
+  if (!b) return;
+  const i = +b.dataset.i;
+  const act = b.dataset.act;
+  if (!times[i]) return;
+  times[i].penalty = (times[i].penalty === act) ? null : act;
+  saveTimes();
+  renderStats();
+  renderList();
+  if (i === lastSolveIdx) showFinishedResult();
+});
 
 /* ---------------- Persistence ---------------- */
 function loadTimes(){
